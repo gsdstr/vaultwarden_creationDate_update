@@ -57,7 +57,7 @@ node uniquify_names.js
 
 ### 4. `update_creation_dates.js`
 
-The final script that achieves the project's primary goal. It connects to the SQLite database, decrypts all cipher names, handles duplicate names using the exact same sequencing logic as `uniquify_names.js`, matches them against the JSON export, and updates the `created_at` timestamps in the database via a temporary SQL batch execution.
+The final script that achieves the project's primary goal. It connects to the SQLite database, decrypts all cipher names, handles duplicate names using the exact same sequencing logic as `uniquify_names.js`, matches them against the JSON export, and updates the `created_at` and `updated_at` timestamps in the database via a temporary SQL batch execution.
 
 **Usage:**
 

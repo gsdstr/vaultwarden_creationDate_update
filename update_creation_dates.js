@@ -104,12 +104,15 @@ async function main() {
     const jsonItems = exportData.items || [];
     const jsonMap = {};
     jsonItems.forEach(item => {
-        jsonMap[item.name] = item.creationDate;
+        jsonMap[item.name] = {
+            creationDate: item.creationDate,
+            revisionDate: item.revisionDate
+        };
     });
 
     // 3. Process DB ciphers
     console.log("Reading ciphers from database...");
-    const ciphersJson = execSync(`sqlite3 ${DB_PATH} "SELECT uuid, name, created_at FROM ciphers" -json`).toString();
+    const ciphersJson = execSync(`sqlite3 ${DB_PATH} "SELECT uuid, name, created_at, updated_at FROM ciphers" -json`).toString();
     const ciphers = JSON.parse(ciphersJson);
 
     const dbNameCounts = {};
@@ -139,9 +142,14 @@ async function main() {
             dbNameCounts[originalName]++;
         }
 
-        const creationDate = jsonMap[decryptedName];
-        if (creationDate) {
-            updates.push({ uuid: cipher.uuid, creationDate, name: decryptedName });
+        const dates = jsonMap[decryptedName];
+        if (dates) {
+            updates.push({ 
+                uuid: cipher.uuid, 
+                creationDate: dates.creationDate, 
+                revisionDate: dates.revisionDate, 
+                name: decryptedName 
+            });
         } else {
             if (index < 5) console.log(`  -> No match in JSON for "${decryptedName}"`);
         }
@@ -162,10 +170,14 @@ async function main() {
             console.log("Updating database...");
             // Use a temporary SQL file for batch update
             const sqlLines = updates.map(u => {
-                // Convert ISO date to SQLite format: YYYY-MM-DD HH:MM:SS.SSS
-                // Bitwarden JSON: 2022-06-23T12:43:11.956Z
-                const date = u.creationDate.replace('T', ' ').replace('Z', '');
-                return `UPDATE ciphers SET created_at = '${date}' WHERE uuid = '${u.uuid}';`;
+                const cDate = u.creationDate ? u.creationDate.replace('T', ' ').replace('Z', '') : null;
+                const rDate = u.revisionDate ? u.revisionDate.replace('T', ' ').replace('Z', '') : cDate; // Fallback to creation if missing
+                
+                let setStr = [];
+                if (cDate) setStr.push(`created_at = '${cDate}'`);
+                if (rDate) setStr.push(`updated_at = '${rDate}'`);
+                
+                return `UPDATE ciphers SET ${setStr.join(', ')} WHERE uuid = '${u.uuid}';`;
             });
             
             const tempSql = "/Users/gsdstr/hub/0_projects/vaultwarden_creationDate_update/update_dates.sql";
